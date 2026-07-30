@@ -1,0 +1,134 @@
+{
+  "Comment": "Assistente de Delivery Inteligente - Orquestração com AWS Step Functions e Amazon Bedrock",
+  "StartAt": "ValidarPedido",
+  "States": {
+    "ValidarPedido": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:123456789012:function:ValidarPedidoFunction",
+        "Payload": {
+          "pedidoId.$": "$.pedidoId",
+          "itens.$": "$.itens",
+          "cliente.$": "$.cliente"
+        }
+      },
+      "ResultPath": "$.validacao",
+      "Next": "VerificarEstoqueEValidade"
+    },
+    "VerificarEstoqueEValidade": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.validacao.Payload.status",
+          "StringEquals": "APROVADO",
+          "Next": "ProcessarPagamento"
+        }
+      ],
+      "Default": "PedidoRecusado"
+    },
+    "ProcessarPagamento": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:123456789012:function:ProcessarPagamentoFunction",
+        "Payload": {
+          "pedidoId.$": "$.pedidoId",
+          "valorTotal.$": "$.validacao.Payload.valorTotal",
+          "metodoPagamento.$": "$.pagamento.metodo"
+        }
+      },
+      "ResultPath": "$.pagamentoResultado",
+      "Next": "PagamentoAprovado?"
+    },
+    "PagamentoAprovado?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.pagamentoResultado.Payload.status",
+          "StringEquals": "PAGO",
+          "Next": "GerarRecomendacaoBedrock"
+        }
+      ],
+      "Default": "FalhaNoPagamento"
+    },
+    "GerarRecomendacaoBedrock": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::bedrock:invokeModel",
+      "Parameters": {
+        "ModelId": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0",
+        "Body": {
+          "anthropic_version": "bedrock-2023-05-31",
+          "max_tokens": 200,
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text.$": "States.Format('Gere uma mensagem curta, amigável e personalizada de confirmação de pedido para o cliente {}, que pediu os seguintes itens: {}. Adicione uma sugestão complementar para a próxima compra.', $.cliente.nome, $.itens)"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "ResultPath": "$.mensagemPersonalizada",
+      "Next": "NotificarCozinhaEDelivery"
+    },
+    "NotificarCozinhaEDelivery": {
+      "Type": "Parallel",
+      "Next": "AguardarEntrega",
+      "Branches": [
+        {
+          "StartAt": "EnviarParaCozinha",
+          "States": {
+            "EnviarParaCozinha": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sqs:sendMessage",
+              "Parameters": {
+                "QueueUrl": "https://sqs.us-east-1.amazonaws.com/123456789012/FilaCozinha",
+                "MessageBody.$": "$.itens"
+              },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "NotificarCliente",
+          "States": {
+            "NotificarCliente": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::sns:publish",
+              "Parameters": {
+                "TopicArn": "arn:aws:sns:us-east-1:123456789012:NotificacoesCliente",
+                "Message.$": "$.mensagemPersonalizada.Body.content[0].text"
+              },
+              "End": true
+            }
+          }
+        }
+      ]
+    },
+    "AguardarEntrega": {
+      "Type": "Wait",
+      "Seconds": 15,
+      "Next": "FinalizarPedido"
+    },
+    "FinalizarPedido": {
+      "Type": "Pass",
+      "Result": "Pedido entregue com sucesso!",
+      "End": true
+    },
+    "PedidoRecusado": {
+      "Type": "Fail",
+      "Error": "PedidoInvalidoException",
+      "Cause": "O pedido foi recusado na validação de estoque ou dados do cliente."
+    },
+    "FalhaNoPagamento": {
+      "Type": "Fail",
+      "Error": "PagamentoRecusadoException",
+      "Cause": "A transação de pagamento não pôde ser processada."
+    }
+  }
+}
