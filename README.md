@@ -1,24 +1,49 @@
-# AssistenteDeliveryBedrock
-Desafio Bootcamp Dio
-# 🛵 Assistente de Delivery Inteligente com AWS Step Functions e Amazon Bedrock
+# Assistente de Delivery Serverless com AWS Step Functions e Amazon Bedrock
 
-![AWS Step Functions](https://img.shields.io/badge/AWS-Step%20Functions-orange?logo=amazon-aws)
-![Amazon Bedrock](https://img.shields.io/badge/Amazon-Bedrock-blue?logo=amazon-aws)
-![Serverless](https://img.shields.io/badge/Architecture-Serverless-green)
-![License](https://img.shields.io/badge/License-MIT-brightgreen)
+![AWS Step Functions](https://img.shields.io/badge/AWS-Step%20Functions-FF9900?style=flat-square)
+![Amazon Bedrock](https://img.shields.io/badge/AWS-Bedrock-232F3E?style=flat-square)
+![Serverless](https://img.shields.io/badge/Architecture-Serverless-2E7D32?style=flat-square)
 
-Projeto desenvolvido como parte do Desafio Prático da **DIO (Digital Innovation One)**, focado em criar um fluxo de orquestração de pedidos de delivery utilizando o **AWS Step Functions** para coordenação de tarefas e o **Amazon Bedrock** para geração de mensagens personalizadas e recomendações aos clientes via IA Generativa.
+Laboratório do Bootcamp DIO para modelar e orquestrar um processo de delivery com serviços gerenciados da AWS. A proposta integra automação de processos e IA generativa para recomendações personalizadas.
 
----
+## Arquitetura
 
-## 📌 Visão Geral do Projeto
+![Diagrama da máquina de estados do AWS Step Functions](stepfunctions_graph.png)
 
-O objetivo deste projeto é demonstrar a automação e orquestração end-to-end de um processo de delivery serverless. O fluxo trata desde a entrada do pedido, validação de dados, processamento de pagamento simulado, até a notificação paralela à cozinha/cliente e conclusão da entrega.
+O fluxo definido em [asl.json](asl.json) utiliza Amazon States Language (ASL).
 
-Para elevar a experiência do cliente, o fluxo integra o **Amazon Bedrock (Claude 3 Haiku)** no meio do processo para analisar os itens comprados e gerar, em tempo real, uma mensagem amigável de confirmação com sugestão personalizada para a próxima compra.
+| Etapa | Finalidade |
+| --- | --- |
+| ValidarPedido | Validar a entrada do pedido. |
+| VerificarEstoqueEValidade | Decisão sobre a continuidade do fluxo. |
+| ProcessarPagamento | Processamento de pagamento simulado. |
+| PagamentoAprovado? | Encaminhar o pedido aprovado ou tratar falha. |
+| GerarRecomendacaoBedrock | Integração com Amazon Bedrock para recomendação. |
+| NotificarCozinhaEDelivery | Executar notificações em paralelo. |
+| AguardarEntrega / FinalizarPedido | Simular a conclusão da entrega. |
 
----
+Estados de falha: `PedidoRecusado` e `FalhaNoPagamento`.
 
-## 📐 Arquitetura da Solução
+## Como explorar
 
-O diagrama abaixo ilustra o fluxo de trabalho orquestrado pela máquina de estado do AWS Step Functions:
+1. Examine a definição [asl.json](asl.json) e o diagrama.
+2. Em uma conta AWS de laboratório, valide a definição de máquina de estados no AWS Step Functions.
+3. Configure os recursos e permissões referenciados na definição para o seu ambiente antes de executar.
+4. Valide cenários de pedido aprovado, estoque inválido e falha de pagamento.
+
+O repositório contém a definição da máquina de estados e o diagrama; não inclui uma infraestrutura completa de provisionamento nem comprovação de execução em produção.
+
+## Segurança e resiliência
+
+- Utilizar IAM com permissões mínimas e evitar credenciais no código.
+- Usar pedidos fictícios e evitar enviar dados pessoais ao modelo de IA.
+- Considerar retries, timeouts, tratamento de exceções e monitoramento com CloudWatch.
+- Avaliar custos de transições e chamadas ao Bedrock antes dos testes.
+
+## Evoluções propostas
+
+- Infraestrutura como código.
+- Testes de integração com entradas simuladas.
+- Alarmes, métricas e rastreamento de falhas.
+
+**Autor:** Marcelo Rocha · [Portfólio](https://github.com/mrsoaresrocha)
